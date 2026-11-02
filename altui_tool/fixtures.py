@@ -3,6 +3,8 @@
 import os, struct
 from altui_tool import converters  # noqa: F401  (puts the converters on sys.path)
 import bodypak, idle_mods
+try: import walk_mods
+except ImportError: walk_mods = None
 from uasset_pkg import Package, Export
 
 MOUNT = "../../../TheKillingAntidote/Content/"
@@ -52,6 +54,14 @@ def idle_pak(path):
     return _write(path, MOUNT, e, 2)
 
 
+def walk_pak(path, run=False):
+    """A walk (and run) replacer. Its animation has no curves: convert it with check_curves=False."""
+    e = _entries("Project/Character/Jodi/Animations/Female_Walk", package("Female_Walk", "AnimSequence"))
+    if run: e += _entries("Project/Character/Jodi/Animations/Female_Run", package("Female_Run", "AnimSequence"))
+    e += _entries("Project/Something/Else", package("Else", "Texture2D"))
+    return _write(path, MOUNT, e, 7)
+
+
 def idle_dep_pak(path):
     """An idle replacer whose animation imports another package of the same pak - idlepak refuses that."""
     curve = "/Game/Project/Character/Jodi/Animations/Idle_Curve"
@@ -62,8 +72,14 @@ def idle_dep_pak(path):
 
 
 def altui_pak(path):
-    """An AltUI.pak with two idle templates (what idlepak copies from the installed AltUI)."""
+    """An AltUI.pak with two idle templates (what idlepak copies from the installed AltUI) and one template of each walk mod
+    family (walkpak)."""
     e = []
+    if walk_mods:
+        for n, ph in ((walk_mods.walk_tpl("Normal", "Normal"), [walk_mods.TEMPLATE_WALK]), (walk_mods.run_tpl("Normal", "Normal"), [walk_mods.TEMPLATE_RUN]),
+                      (walk_mods.both_tpl("Normal"), [walk_mods.TEMPLATE_WALK, walk_mods.TEMPLATE_RUN])):
+            e += _entries("Mod/AltUI/" + n, package(n + "_C", "AnimBlueprintGeneratedClass", [(JODI_ANIM, "AnimBlueprintGeneratedClass", "Jodi_Anim_C")]
+                                                    + [(p, "AnimSequence", p.rsplit("/", 1)[1]) for p in ph]))
     for walk, run in (("Normal", "Normal"), ("Catwalk", "Normal")):
         n = idle_mods.template_name(walk, run)
         e += _entries("Mod/AltUI/" + n, package(n + "_C", "AnimBlueprintGeneratedClass", [

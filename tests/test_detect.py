@@ -23,6 +23,18 @@ class Detect(unittest.TestCase):
         self.assertEqual((r.kind, r.blocking), ("idle", True))
         self.assertIn("imports other packages", r.message)
 
+    def test_walk(self):
+        r = detect.detect(fixtures.walk_pak(self.p("Strut_P.pak")))
+        self.assertEqual((r.kind, r.blocking), ("walk", False))
+
+    def test_walk_converted_is_recognised(self):
+        from altui_tool import jobs
+        res = jobs.execute(jobs.Job("walk", fixtures.walk_pak(self.p("W_P.pak")), "Done", "Done", self.p("out"),
+                                    altui_pak=fixtures.altui_pak(self.p("AltUI.pak")), check_curves=False))
+        self.assertTrue(res.ok, res.summary)
+        r = detect.detect(res.pak)
+        self.assertEqual((r.kind, r.blocking), ("walk", True))
+
     def test_weapon_skin(self):
         r = detect.detect(fixtures.weapon_skin_pak(self.p("ump.pak")))
         self.assertEqual((r.kind, r.weapon, r.parts, r.blocking), ("weapon", "UMP45", ("skin",), False))

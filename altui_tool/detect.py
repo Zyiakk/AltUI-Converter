@@ -2,17 +2,22 @@
 from dataclasses import dataclass
 from altui_tool import converters  # noqa: F401  (puts the converters on sys.path)
 import bodypak, bodyscale_groups, idlepak, idle_mods, weaponpak, weapon_skins
+try:   # walk / run mods: only with converters from an AltUI that has them (scripts/sync_converters.sh)
+    import walkpak, walk_mods
+    WALK = True
+except ImportError:
+    WALK = False
 from pakio import open_pak
 from altui_tool.i18n import tr
 
-KINDS = ("body", "weapon", "idle")
+KINDS = ("body", "weapon", "idle") + (("walk",) if WALK else ())
 # what a converted pak's folder starts with, as the converters (and AltUI's scan) name them
-CONVERTED = (("body", bodyscale_groups.MOD_PREFIXES), ("weapon", weapon_skins.MOD_PREFIXES), ("idle", (idle_mods.MOD_PREFIX,)))
+CONVERTED = (("body", bodyscale_groups.MOD_PREFIXES), ("weapon", weapon_skins.MOD_PREFIXES), ("idle", (idle_mods.MOD_PREFIX,))) + ((("walk", (walk_mods.MOD_PREFIX,)),) if WALK else ())
 
 
 @dataclass
 class Detection:
-    kind: str                       # "body" | "weapon" | "idle" | "unknown"
+    kind: str                       # "body" | "weapon" | "idle" | "walk" | "unknown"
     weapon: str | None = None       # weapon mods: the weapon, when the pak tells
     parts: tuple = ()               # weapon mods: of "skin", "model", "sound"
     message: str = ""               # shown under the form
@@ -57,6 +62,12 @@ def _detect(pk):
             return Detection("idle")
         except SystemExit as e:
             return Detection("idle", message=str(e), blocking=True)
+    if WALK and {walk_mods.GAME_WALK.lower(), walk_mods.GAME_RUN.lower()} & {p.lower() for p in paths}:
+        try:
+            walkpak.find_anims(pk)
+            return Detection("walk")
+        except SystemExit as e:
+            return Detection("walk", message=str(e), blocking=True)
     try:
         tex, meshes, weapon, _icon, sounds, _paints = weaponpak.collect(pk, None)
     except SystemExit as e:

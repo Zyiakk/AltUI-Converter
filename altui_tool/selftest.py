@@ -1,4 +1,4 @@
-"""--selftest: detect and convert one synthetic body, weapon and idle mod without a window.
+"""--selftest: detect and convert one synthetic body, weapon, idle and walk mod without a window.
 Run after every build, so a module PyInstaller left out shows up before a user meets it."""
 import os, sys, tempfile
 from altui_tool import detect, fixtures, jobs
@@ -20,6 +20,18 @@ def aes_check():
         return False, "FAIL aes: %s: %s" % (type(e).__name__, e)
 
 
+def walk_check():
+    """walkpak's curve check (animcurves + uasset_props in the build): a loop without curves is refused and the curve is named."""
+    try:
+        with tempfile.TemporaryDirectory(prefix="altui-selftest-") as d:
+            src, altui = fixtures.walk_pak(os.path.join(d, "W_P.pak")), fixtures.altui_pak(os.path.join(d, "AltUI.pak"))
+            res = jobs.execute(jobs.Job("walk", src, "Check", "Check", os.path.join(d, "out"), altui_pak=altui))
+        good = not res.ok and "MoveData_Speed" in res.summary
+        return good, "%s walk curves: a loop without MoveData_Speed is refused" % ("OK" if good else "FAIL")
+    except Exception as e:
+        return False, "FAIL walk curves: %s: %s" % (type(e).__name__, e)
+
+
 def run(report=None):
     lines, ok = [], True
     with tempfile.TemporaryDirectory(prefix="altui-selftest-") as d:
@@ -27,6 +39,8 @@ def run(report=None):
         cases = [("body", fixtures.body_pak(os.path.join(d, "Body_P.pak")), {}),
                  ("weapon", fixtures.weapon_skin_pak(os.path.join(d, "ump45.pak")), {}),
                  ("idle", fixtures.idle_pak(os.path.join(d, "Idle_P.pak")), {"altui_pak": altui})]
+        if detect.WALK:   # the synthetic loop has no curves; the curve check itself runs below (walk_check)
+            cases.append(("walk", fixtures.walk_pak(os.path.join(d, "Walk_P.pak")), {"altui_pak": altui, "check_curves": False}))
         for kind, src, extra in cases:
             found = detect.detect(src).kind
             res = jobs.execute(jobs.Job(kind, src, "SelfTest", "Self test", os.path.join(d, "out"), **extra))
@@ -38,6 +52,10 @@ def run(report=None):
     good, line = aes_check()
     ok = ok and good
     lines.append(line)
+    if detect.WALK:
+        good, line = walk_check()
+        ok = ok and good
+        lines.append(line)
     text = "\n".join(lines + ["selftest " + ("passed" if ok else "FAILED")]) + "\n"
     if report:
         with open(report, "w", encoding="utf-8") as f:

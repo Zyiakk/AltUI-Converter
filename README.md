@@ -1,9 +1,9 @@
 # AltUI Mod Converter
 
-Body, weapon and idle-animation mods for **The Killing Antidote** replace the game's own files, so only one of each can
+Body, weapon, idle-animation and walk / run mods for **The Killing Antidote** replace the game's own files, so only one of each can
 be active, and AltUI cannot offer them as a choice. This tool turns such a mod into an AltUI mod: it then shows up in
-AltUI next to the game's own options (Body Shape tab, Weapons tab, Options › Move › Standing) and can be switched at
-any time. It does what `bodypak.pyz`, `weaponpak.pyz` and `idlepak.pyz` do, with a window instead of a command line,
+AltUI next to the game's own options (Body Shape tab, Weapons tab, Options › Move › Standing / Walk style / Run style) and can be switched at
+any time. It does what `bodypak.pyz`, `weaponpak.pyz`, `idlepak.pyz` and `walkpak.pyz` do, with a window instead of a command line,
 and needs nothing else installed.
 
 ## Use
@@ -12,7 +12,7 @@ and needs nothing else installed.
 2. Check the game folder at the top. It is found through Steam; if not, pick
    `…/steamapps/common/TheKillingAntidote` with **Browse…**.
 3. Drag the mod's `.pak` – or the `.zip` you downloaded – onto the drop area, or click it to pick the file.
-4. The type (body, weapon, idle animation) is detected and a name is filled in. Change name and title if you like;
+4. The type (body, weapon, idle animation, walk / run animation) is detected and a name is filled in. Change name and title if you like;
    the title is what AltUI shows.
 5. Click **Convert**. The converted mod goes straight into the game's `TheKillingAntidote/Mods` folder.
 
@@ -23,6 +23,7 @@ and needs nothing else installed.
 | Body | Keep the mod's own animation blueprint | For bodies whose shape comes from their own blueprint and that should work without AltUI. The Body Shape sliders then have no effect on this body. |
 | Weapon | Weapon | Needed when the pak does not tell which weapon it is for (melee weapons). |
 | Idle | AltUI.pak | Idle mods are built from templates inside AltUI; the installed `Mods/AltUI.pak` is used. |
+| Walk / run | AltUI.pak | The same for walk / run mods. A walk or run loop without the game's movement curves (`MoveData_Speed`, `Rotation Speed`) is refused – Jodi would stand still or could not turn; the log names the curve. |
 | All | Overwrite existing | Replace an earlier conversion with the same name without asking. |
 
 When a conversion fails, the log says why. **Copy details** copies the message for a bug report.

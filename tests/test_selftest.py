@@ -11,7 +11,7 @@ class SelfTest(unittest.TestCase):
             self.assertEqual(selftest.run(report), 0)
             with open(report, encoding="utf-8") as f:
                 text = f.read()
-        self.assertIn("OK body", text); self.assertIn("OK weapon", text); self.assertIn("OK idle", text)
+        self.assertIn("OK body", text); self.assertIn("OK weapon", text); self.assertIn("OK idle", text); self.assertIn("OK walk:", text); self.assertIn("OK walk curves", text)
         self.assertIn("OK aes", text)   # game pak decryption (weapon with a shot sound) without cryptography
         self.assertTrue(text.rstrip().endswith("selftest passed"))
 

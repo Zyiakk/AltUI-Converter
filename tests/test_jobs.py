@@ -39,6 +39,20 @@ class Execute(unittest.TestCase):
         self.assertTrue(r.ok, r.summary)
         self.assertIn("weapon: Knife", r.details)
 
+    def test_walk(self):
+        r = jobs.execute(self.job("walk", fixtures.walk_pak(os.path.join(self.d, "W_P.pak"), run=True), altui_pak=self.altui, check_curves=False))
+        self.assertTrue(r.ok, r.summary)
+        self.assertEqual(os.path.basename(r.pak), "WalkAltUI_T.pak")
+        self.assertIn("animations: walk + run", r.details); self.assertIn("templates: 3", r.details)
+
+    def test_walk_without_curves_refused(self):
+        r = jobs.execute(self.job("walk", fixtures.walk_pak(os.path.join(self.d, "W_P.pak")), altui_pak=self.altui))
+        self.assertFalse(r.ok); self.assertIn("MoveData_Speed", r.summary)
+
+    def test_walk_without_altui(self):
+        r = jobs.execute(self.job("walk", fixtures.walk_pak(os.path.join(self.d, "W_P.pak"))))
+        self.assertFalse(r.ok); self.assertIn(tr("hint.no_altui"), r.summary)
+
     def test_idle(self):
         r = jobs.execute(self.job("idle", fixtures.idle_pak(os.path.join(self.d, "I_P.pak")), altui_pak=self.altui))
         self.assertTrue(r.ok, r.summary)

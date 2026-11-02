@@ -3,7 +3,7 @@ import os, re, unittest
 from altui_tool.i18n import STRINGS
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "altui_tool")
-DYNAMIC = {"kind.unknown", "kind.body", "kind.weapon", "kind.idle"}     # built as "kind." + k
+DYNAMIC = {"kind.unknown", "kind.body", "kind.weapon", "kind.idle", "kind.walk"}     # built as "kind." + k
 
 
 class Keys(unittest.TestCase):

@@ -5,6 +5,9 @@
 set -euo pipefail; cd "$(dirname "$0")/.."
 ALTUI="${ALTUI:-../AltUI}"; DST=altui_tool/converters
 FILES="bodypak.py bodybones.py bodypak_abp.py bodyscale_groups.py weaponpak.py weapon_skins.py idlepak.py idle_mods.py pak11_extract.py pakio.py oodle_kraken.py uasset_props.py uasset_pkg.py uasset_datatable.py"
+# walk / run mods (walkpak) and the template helper idlepak uses since then: copied when the source has them (an older release tag
+# has not - then they are removed here, and the tool offers no walk mods: detect.WALK)
+OPTIONAL="anim_templates.py animcurves.py walk_mods.py walkpak.py"
 git -C "$ALTUI" rev-parse --git-dir >/dev/null 2>&1 || { echo "no AltUI repo at $ALTUI" >&2; exit 1; }
 latest=$(git -C "$ALTUI" tag --list 'v[0-9]*' --sort=-version:refname | head -1)
 [ -n "$latest" ] || { echo "no release tag in $ALTUI" >&2; exit 1; }
@@ -16,11 +19,19 @@ git -C "$ALTUI" rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "no 
 for f in $FILES; do
   git -C "$ALTUI" show "$tag:scripts/$f" > "$tmp/$f" 2>/dev/null || { echo "$tag has no scripts/$f" >&2; exit 1; }
 done
+for f in $OPTIONAL; do git -C "$ALTUI" show "$tag:scripts/$f" > "$tmp/$f" 2>/dev/null || rm -f "$tmp/$f"; done
 origin="AltUI ${tag#v}"
 
 for f in $FILES; do
   if [ -f "$DST/$f" ]; then diff -u "$DST/$f" "$tmp/$f" || true; else echo "new: $f"; fi
   cp "$tmp/$f" "$DST/$f"
 done
-{ echo "$origin"; echo "synced $(date +%F)"; echo "files: $FILES"; } > "$DST/SOURCE.txt"
+got=""
+for f in $OPTIONAL; do
+  if [ -f "$tmp/$f" ]; then
+    if [ -f "$DST/$f" ]; then diff -u "$DST/$f" "$tmp/$f" || true; else echo "new: $f"; fi
+    cp "$tmp/$f" "$DST/$f"; got="$got $f"
+  elif [ -f "$DST/$f" ]; then echo "not in the source, removed: $f"; rm "$DST/$f"; fi
+done
+{ echo "$origin"; echo "synced $(date +%F)"; echo "files: $FILES$got"; } > "$DST/SOURCE.txt"
 cat "$DST/SOURCE.txt"

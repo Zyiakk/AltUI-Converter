@@ -84,6 +84,20 @@ class Window(unittest.TestCase):
         self.run_convert(self.w)
         self.assertTrue(os.path.isfile(os.path.join(self.mods, "IdleAltUI_Calm.pak")))
 
+    def test_walk_needs_altui(self):
+        w = self.make(lambda: None)
+        w.out_edit.setText(self.d)
+        w.load_source(fixtures.walk_pak(os.path.join(self.d, "Strut_P.pak")))
+        self.assertEqual(w.kind(), "walk")
+        self.assertFalse(w.convert_button.isEnabled())
+        self.assertEqual(w.hint.text(), tr("hint.no_altui"))
+
+    def test_walk_can_convert_with_the_game_altui(self):
+        """With AltUI.pak in the game folder the form is complete (the curve check runs when converting: tests/test_jobs.py)."""
+        self.w.load_source(fixtures.walk_pak(os.path.join(self.d, "Strut_P.pak")))
+        self.assertEqual(self.w.kind(), "walk")
+        self.assertTrue(self.w.convert_button.isEnabled(), self.w.hint.text())
+
     def test_weapon_must_be_picked(self):
         self.w.load_source(fixtures.weapon_unknown_pak(os.path.join(self.d, "knife.pak")))
         self.assertEqual(self.w.kind(), "weapon")

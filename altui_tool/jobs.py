@@ -3,13 +3,15 @@ import os, traceback
 from dataclasses import dataclass, field
 from altui_tool import converters  # noqa: F401  (puts the converters on sys.path)
 import bodypak, idlepak, weaponpak
+from altui_tool.detect import WALK
+if WALK: import walkpak
 from altui_tool import naming
 from altui_tool.i18n import tr
 
 
 @dataclass
 class Job:
-    kind: str                       # "body" | "weapon" | "idle"
+    kind: str                       # "body" | "weapon" | "idle" | "walk"
     src: str                        # the .pak to convert
     name: str                       # without prefix (naming.PREFIXES adds it)
     title: str
@@ -18,7 +20,8 @@ class Job:
     keep_abp: bool = False          # body: --keep-abp
     weapon: str | None = None       # weapon: --weapon (None = from the pak)
     game_pak: str | None = None     # weapon: --game (pakchunk0)
-    altui_pak: str | None = None    # idle: --altui
+    altui_pak: str | None = None    # idle, walk: --altui
+    check_curves: bool = True       # walk: refuse a loop without the game's movement curves (off only for synthetic test paks)
     dropped: str | None = None      # the file the user dropped, when it is not src itself (a .zip src came out of)
 
 
@@ -58,6 +61,10 @@ def run(job):
         if not job.altui_pak:       # never let idlepak guess an install place: the window's game folder is the one
             raise SystemExit(tr("hint.no_altui"))
         return idlepak.convert(job.src, job.name, job.title, job.out_dir, job.force, job.altui_pak)
+    if job.kind == "walk" and WALK:
+        if not job.altui_pak:
+            raise SystemExit(tr("hint.no_altui"))
+        return walkpak.convert(job.src, job.name, job.title, job.out_dir, job.force, job.altui_pak, job.check_curves)
     raise SystemExit("unknown mod type: %s" % job.kind)
 
 
@@ -109,6 +116,12 @@ def details(kind, log):
         out += ["skipped: " + k for k in log["dropped"]]
     elif kind == "idle":
         out.append("templates: " + ", ".join(log["templates"]))
+        out += ["skipped: " + k for k in log["dropped"]]
+    elif kind == "walk":
+        out.append("animations: " + " + ".join(log["sides"]))
+        out += ["%s speed: %.0f cm/s" % (s, v) for s, v in log["speed"].items() if v]
+        out.append("templates: %d" % len(log["templates"]))
+        out += ["warning: " + w for w in log["warnings"]]
         out += ["skipped: " + k for k in log["dropped"]]
     return out
 

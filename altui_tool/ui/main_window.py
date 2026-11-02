@@ -13,7 +13,7 @@ import weapon_skins
 
 ICON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "icon.png")
 OK_COLOR, ERR_COLOR = QColor("#2e7d32"), QColor("#c62828")
-PAGES = {"body": 0, "weapon": 1, "idle": 2}   # option pages; 3 = none (type not chosen)
+PAGES = {"body": 0, "weapon": 1, "idle": 2, "walk": 2}   # option pages; 3 = none (type not chosen)
 
 
 class DropArea(QFrame):
@@ -251,7 +251,7 @@ class MainWindow(QMainWindow):
             return tr("hint.no_output")
         if d and d.kind == k and d.blocking:
             return d.message
-        if k == "idle" and not self.game.altui_pak:
+        if k in ("idle", "walk") and not self.game.altui_pak:
             return tr("hint.no_altui")
         if k == "weapon" and self.weapon_combo.currentData() is None and not (d and d.kind == "weapon" and d.weapon):
             return tr("hint.pick_weapon")
