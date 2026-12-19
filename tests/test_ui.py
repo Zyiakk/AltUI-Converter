@@ -128,7 +128,14 @@ class Window(unittest.TestCase):
     def test_two_files_are_refused(self):
         self.w.on_picked(["a.pak", "b.pak"])
         self.assertIsNone(self.w.src)
-        self.assertEqual(self.w.log.topLevelItem(0).text(0), "✗ " + tr("drop.one_only"))
+        self.assertEqual(self.w.log.topLevelItem(0).text(0), "✗ " + tr("drop.not_skins", names="a.pak, b.pak"))
+
+    def test_body_and_skin_pak_are_taken_together(self):
+        b = fixtures.body_pak(os.path.join(self.d, "B_P.pak")); s = fixtures.skin_pak(os.path.join(self.d, "S.pak"), ["skin_hye"])
+        self.w.on_picked([s, b])
+        self.assertEqual((self.w.src, self.w.skin_srcs, self.w.kind()), (b, [s], "body"))
+        self.assertIn(tr("form.skins", names="S.pak"), self.w.src_label.text())
+        self.assertEqual(self.w.make_job().skins, (s,))
 
     def test_game_folder_is_remembered(self):
         ini = tempfile.mkstemp(dir=self.d, suffix=".ini")[1]

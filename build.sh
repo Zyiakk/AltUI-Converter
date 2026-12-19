@@ -7,7 +7,7 @@ set -euo pipefail; cd "$(dirname "$0")"
 PYWIN_VER=3.12.10
 export WINEPREFIX="$PWD/.wine-build" WINEDEBUG=-all
 WINPY='C:\Python312\python.exe'
-HIDDEN="bodypak bodybones bodypak_abp bodyscale_groups weaponpak weapon_skins idlepak idle_mods pak11_extract pakio oodle_kraken uasset_props uasset_pkg uasset_datatable anim_templates animcurves walk_mods walkpak"   # the last four: walk / run mods, only when synced (a missing one only warns)
+HIDDEN="bodypak bodybones bodypak_abp bodyscale_groups bodyskins weaponpak weapon_skins idlepak idle_mods pak11_extract pakio oodle_kraken uasset_props uasset_pkg uasset_datatable anim_templates animcurves walk_mods walkpak skelmesh_read morphwrite facefield facemorph gazemeasure"   # walk / run mods, face shape and gaze angles: only when synced (a missing one only warns)
 
 pyi_args() {   # common PyInstaller arguments; the converters are flat modules found via --paths, some imported lazily
   ARGS=(--noconfirm --onefile --windowed --name AltUIConverter --paths altui_tool/converters
@@ -16,6 +16,8 @@ pyi_args() {   # common PyInstaller arguments; the converters are flat modules f
         --add-data "altui_tool/assets/icon.png:altui_tool/assets"
         --icon altui_tool/assets/icon.ico --distpath dist)
   for m in $HIDDEN; do ARGS+=(--hidden-import "$m"); done
+  # face shape: slider list and fields next to the modules (facefield reads <app>/face/ when there is no repo around it)
+  if [ -d altui_tool/converters/face ]; then ARGS+=(--add-data "altui_tool/converters/face:face"); fi
 }
 
 setup() {

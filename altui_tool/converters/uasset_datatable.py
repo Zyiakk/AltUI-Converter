@@ -40,6 +40,10 @@ def float_prop(pkg, tag, v):
     return _tag(pkg, tag, "FloatProperty", 4) + struct.pack("<f", v)
 
 
+def int_prop(pkg, tag, v):
+    return _tag(pkg, tag, "IntProperty", 4) + struct.pack("<i", v)
+
+
 def name_prop(pkg, tag, value):
     return _tag(pkg, tag, "NameProperty", 8) + _fn(pkg, value)
 
@@ -81,12 +85,31 @@ def new_datatable(package_path, object_name, struct_package, struct_name):
     return pkg, sidx
 
 
+def split_fname(s):
+    """(base, number) of a name the way the engine stores it: a trailing "_<digits>" becomes the number + 1 ("Skin_0" -> ("Skin", 1)),
+    except digits with a leading zero ("Tex_01") or none at all. The game's SkinTable carries its icons /Game/.../Icon/Skin_0..4 so;
+    an import written as plain "Skin_0" (number 0) is a different name and the engine does not find the texture (no picture on the
+    skin tile, play test 2026-12-18)."""
+    base, sep, digits = s.rpartition("_")
+    if not sep or not base or not digits.isdigit() or (len(digits) > 1 and digits[0] == "0"):
+        return s, 0
+    return base, int(digits) + 1
+
+
+def _import(pkg, class_package, class_name, outer, name):
+    base, num = split_fname(name)
+    k = pkg.find_import(class_name, base, outer, num)
+    if k:
+        return k
+    k = pkg.add_import(class_package, class_name, outer, base); pkg.imports[-k - 1].object_number = num
+    return k
+
+
 def texture_import(pkg, package_path, object_name=None, class_name="Texture2D"):
-    """Import of an asset in another package (a texture by default; a SoundCue / SoundWave for the sound table)."""
-    eng = pkg.find_import("Package", "/Script/Engine")
-    p = pkg.find_import("Package", package_path) or pkg.add_import("/Script/CoreUObject", "Package", 0, package_path)
-    obj = object_name or package_path.rsplit("/", 1)[1]
-    return pkg.find_import(class_name, obj, p) or pkg.add_import("/Script/Engine", class_name, p, obj)
+    """Import of an asset in another package (a texture by default; a SoundCue / SoundWave for the sound table). Package and object
+    names are split like the engine's (split_fname)."""
+    p = _import(pkg, "/Script/CoreUObject", "Package", 0, package_path)
+    return _import(pkg, "/Script/Engine", class_name, p, object_name or package_path.rsplit("/", 1)[1])
 
 
 def finish_table(pkg, struct_index, rows):
@@ -110,9 +133,44 @@ def make_mod_table(package_dir, caption, desc, tables, version=1.0):
     return finish_table(pkg, s, [(package_dir.rsplit("/", 1)[1], row)])
 
 
-def make_body_scale_table(package_dir, defaults):
-    """Body_Scale (row struct S_BodyScale from AltUI.pak): one row 'Default' with the body's bone-scale defaults (ABP_BodyScale variables)."""
+def make_body_scale_table(package_dir, defaults, gaze=None):
+    """Body_Scale (row struct S_BodyScale from AltUI.pak): one row 'Default' with the body's bone-scale defaults (ABP_BodyScale
+    variables) and its gaze angles (gaze: {GazeLeftDeg, ...} from gazemeasure; None = not measured -> 0)."""
     import bodyscale_groups as bg
     pkg, s = new_datatable(package_dir + "/" + bg.TABLE_NAME, bg.TABLE_NAME, bg.STRUCT_PATH, "S_BodyScale")
-    row = b"".join(vector_prop(pkg, internal, defaults[var]) for var, internal in bg.struct_members()) + end_props(pkg)
+    row = b"".join(vector_prop(pkg, internal, defaults[var]) if kind == "vector" else float_prop(pkg, internal, float((gaze or {}).get(var, 0.0)))
+                   for var, internal, kind in bg.struct_members()) + end_props(pkg)
     return finish_table(pkg, s, [(bg.ROW_NAME, row)])
+
+
+def make_face_morphs_table(package_dir, version, lid_rows):
+    """Face_Morphs (row struct S_FaceMorph from AltUI.pak): row 'Default' carries the face morph version, one row per eye morph its lid move."""
+    import facemorph as fm
+    pkg, s = new_datatable(package_dir + "/" + fm.TABLE_NAME, fm.TABLE_NAME, fm.STRUCT_PATH, "S_FaceMorph")
+
+    def row(vals):
+        out = b""
+        for i, (n, t) in enumerate(fm.MEMBERS):
+            tag = fm.member_internal(i, n); v = vals.get(n)
+            if t == "int": out += int_prop(pkg, tag, int(v or 0))
+            elif t == "vector": out += vector_prop(pkg, tag, v or [0.0, 0.0, 0.0])
+            else: out += float_prop(pkg, tag, float(v or 0.0))
+        return out + end_props(pkg)
+    rows = [(fm.ROW_DEFAULT, row({"Version": version}))] + [(k, row(v)) for k, v in sorted(lid_rows.items())]
+    return finish_table(pkg, s, rows)
+
+
+def make_skin_table(package_dir, rows, diffuse_obj=None, table_name="Mod_SkinTable"):
+    """A table with the game's SkinStruct (icon, diffuse, normal): Mod_SkinTable (rows the game's loader merges into SkinTable) or a
+    body chip's <chip>_Skins. rows = (row, icon package, icon object, diffuse package, normal package[, diffuse object[, normal
+    object]]); an object name left out is the last part of its package path (diffuse_obj: the same diffuse object for every row)."""
+    pkg, s = new_datatable(package_dir + "/" + table_name, table_name, STRUCTS["SkinStruct"], "SkinStruct")
+    out = []
+    for name, icon_pkg, icon_obj, diffuse_pkg, normal_pkg, *objs in rows:
+        d_obj = objs[0] if objs else diffuse_obj
+        n_obj = objs[1] if len(objs) > 1 else None
+        data = object_prop(pkg, T["icon"], texture_import(pkg, icon_pkg, icon_obj)) \
+            + object_prop(pkg, T["diffusetexture"], texture_import(pkg, diffuse_pkg, d_obj)) \
+            + object_prop(pkg, T["normaltexture"], texture_import(pkg, normal_pkg, n_obj)) + end_props(pkg)
+        out.append((name, data))
+    return finish_table(pkg, s, out)

@@ -1,4 +1,5 @@
 """Which kind of mod a pak is - asked of the converters themselves, so tool and converter agree."""
+import os
 from dataclasses import dataclass
 from altui_tool import converters  # noqa: F401  (puts the converters on sys.path)
 import bodypak, bodyscale_groups, idlepak, idle_mods, weaponpak, weapon_skins
@@ -7,6 +8,11 @@ try:   # walk / run mods: only with converters from an AltUI that has them (scri
     WALK = True
 except ImportError:
     WALK = False
+try:   # own skins of body chips (bodypak --skins): only with converters that have them
+    import bodyskins
+    SKINS = True
+except ImportError:
+    SKINS = False
 from pakio import open_pak
 from altui_tool.i18n import tr
 
@@ -79,3 +85,31 @@ def _detect(pk):
         return Detection("weapon", message=str(e), blocking=True)
     parts = tuple(n for n, on in (("skin", tex), ("model", meshes), ("sound", sounds)) if on)
     return Detection("weapon", weapon=weapon, parts=parts, needs_game_pak="wave" in sounds.values())
+
+
+def drop_roles(paths):
+    """Several paks dropped at once: exactly one body pak plus paks that bring skin textures and no body -> (body, [skin paks]),
+    for one bodypak call with --skins. ValueError with the message to show otherwise (also when the converters lack --skins)."""
+    if not SKINS:
+        raise ValueError(tr("drop.one_only"))
+    bodies, skins, other = [], [], []
+    for p in paths:
+        pk = None
+        try:
+            pk = open_pak(p)
+            try:
+                bodypak.find_mesh(pk); bodies.append(p)
+            except SystemExit:
+                (skins if bodyskins.skin_files(pk) else other).append(p)
+        except (Exception, SystemExit):
+            other.append(p)
+        finally:
+            if pk is not None:
+                pk.f.close()   # Windows: an open handle keeps the file from being replaced or deleted
+    if len(bodies) > 1:
+        raise ValueError(tr("drop.two_bodies", names=", ".join(os.path.basename(b) for b in bodies)))
+    if other:
+        raise ValueError(tr("drop.not_skins", names=", ".join(os.path.basename(o) for o in other)))
+    if not bodies:
+        raise ValueError(tr("drop.no_body"))
+    return bodies[0], skins

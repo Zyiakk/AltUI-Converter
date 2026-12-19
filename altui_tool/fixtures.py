@@ -43,9 +43,22 @@ def _write(path, mount, entries, seed):
     return path
 
 
-def body_pak(path):
-    return _write(path, MOUNT, _entries("Project/Character/Jodi/Body/Female",
-                                        package("Female", "SkeletalMesh", [(SKEL, "Skeleton", "Female_Skeleton")])), 1)
+SKIN = "Project/Character/Jodi/Body/Skin/"
+
+
+def body_pak(path, skins=()):
+    e = _entries("Project/Character/Jodi/Body/Female", package("Female", "SkeletalMesh", [(SKEL, "Skeleton", "Female_Skeleton")]))
+    for b in skins:
+        e += _raw(SKIN + b, b.encode())
+    return _write(path, MOUNT, e, 1)
+
+
+def skin_pak(path, names):
+    """A pak with skin textures only (to be dropped together with a body)."""
+    e = []
+    for b in names:
+        e += _raw(SKIN + b, b.encode())
+    return _write(path, MOUNT, e, 9)
 
 
 def idle_pak(path):

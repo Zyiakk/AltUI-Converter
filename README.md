@@ -11,10 +11,14 @@ and needs nothing else installed.
 1. Start `AltUIConverter.exe` (Windows) or `AltUIConverter` (Linux).
 2. Check the game folder at the top. It is found through Steam; if not, pick
    `…/steamapps/common/TheKillingAntidote` with **Browse…**.
-3. Drag the mod's `.pak` – or the `.zip` you downloaded – onto the drop area, or click it to pick the file.
+3. Drag the mod's `.pak` – or the `.zip` you downloaded – onto the drop area, or click it to pick the file. A body mod that comes
+   with extra skin paks (skin textures for that body): drop the body pak and its skin paks together; the skins then show up in
+   AltUI's skin list for this body. A `.zip` has to be dropped alone.
 4. The type (body, weapon, idle animation, walk / run animation) is detected and a name is filled in. Change name and title if you like;
    the title is what AltUI shows.
 5. Click **Convert**. The converted mod goes straight into the game's `TheKillingAntidote/Mods` folder.
+
+A converted body also gets AltUI's face shape sliders (Face tab) where its head allows them; the result line says how many.
 
 ### Options
 

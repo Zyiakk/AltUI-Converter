@@ -1,2 +1,2 @@
 """AltUI Mod Converter: body, weapon and idle mods for The Killing Antidote -> AltUI mods."""
-__version__ = "0.3.0"
+__version__ = "0.4.0"

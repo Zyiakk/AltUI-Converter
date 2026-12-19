@@ -13,6 +13,13 @@ class Execute(unittest.TestCase):
     def job(self, kind, src, **kw):
         return jobs.Job(kind, src, "T", "T title", self.out, **kw)
 
+    @unittest.skipUnless(hasattr(jobs.bodypak, "skins_line"), "converters without own skins")
+    def test_body_with_skin_pak(self):
+        sk = fixtures.skin_pak(os.path.join(self.d, "Skins.pak"), ["skin_adeline", "skin_tan"])
+        r = jobs.execute(self.job("body", fixtures.body_pak(os.path.join(self.d, "B_P.pak")), skins=(sk,)))
+        self.assertTrue(r.ok, r.summary)
+        self.assertIn("own skins: skin_adeline -> Skin_3 (game normal), skin_tan -> extra entry (game normal)", r.details)
+
     def test_body(self):
         r = jobs.execute(self.job("body", fixtures.body_pak(os.path.join(self.d, "B_P.pak"))))
         self.assertTrue(r.ok, r.summary)
@@ -22,6 +29,12 @@ class Execute(unittest.TestCase):
                                        size=jobs.human_size(os.path.getsize(r.pak))))
         self.assertEqual(r.details[:2], ["source: " + os.path.join(self.d, "B_P.pak"), "folder: " + self.out])
         self.assertIn("post-process blueprint: AltUI ABP_BodyScale (Body Shape sliders); defaults: all 1.0", r.details)
+
+    @unittest.skipUnless(hasattr(jobs.bodypak, "face_line"), "converters without face shape")
+    def test_body_shows_face_line(self):
+        r = jobs.execute(self.job("body", fixtures.body_pak(os.path.join(self.d, "B_P.pak"))))
+        self.assertTrue(r.ok, r.summary)
+        self.assertEqual(len([l for l in r.details if l.startswith("face shape morphs: ")]), 1, r.details)
 
     def test_body_keep_abp(self):
         r = jobs.execute(self.job("body", fixtures.body_pak(os.path.join(self.d, "B_P.pak")), keep_abp=True))

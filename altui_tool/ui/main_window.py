@@ -55,6 +55,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.settings = settings or QSettings("AltUI", "AltUIConverter")
         self.src = self.tmp = self.dropped = self.detection = self.worker = None
+        self.skin_srcs = []
         self.game = gamedir.GamePaths()
         self._running = False
         self._title_auto = True     # the title follows the name until the user types into it
@@ -182,13 +183,22 @@ class MainWindow(QMainWindow):
         return self.kind_combo.currentData()
 
     def on_picked(self, paths):
-        if len(paths) != 1:
-            self.add_log(False, tr("drop.one_only"), [])
+        if len(paths) == 1:
+            self.load_source(paths[0])
             return
-        self.load_source(paths[0])
+        try:
+            body, skins = detect.drop_roles(paths)
+        except ValueError as e:
+            self.add_log(False, str(e), [])
+            return
+        self.load_source(body)
+        if self.src:
+            self.skin_srcs = list(skins)
+            self.src_label.setText(self.src_label.text() + "  " + tr("form.skins", names=", ".join(os.path.basename(s) for s in skins)))
 
     def load_source(self, path):
         self._drop_tmp()
+        self.skin_srcs = []
         tmp = tempfile.mkdtemp(prefix="altui-conv-") if path.lower().endswith(".zip") else None
         try:
             pak = inputs.resolve(path, self.choose_pak, tmp)
@@ -273,7 +283,7 @@ class MainWindow(QMainWindow):
         return jobs.Job(kind=self.kind(), src=self.src, name=name,
                         title=self.title_edit.text().strip() or naming.title_of(name),
                         out_dir=self.out_edit.text().strip(), force=self.overwrite.isChecked(),
-                        keep_abp=self.keep_abp.isChecked(), weapon=self.weapon_combo.currentData(),
+                        keep_abp=self.keep_abp.isChecked(), skins=tuple(self.skin_srcs) if self.kind() == "body" else (), weapon=self.weapon_combo.currentData(),
                         game_pak=self.game.pakchunk0, altui_pak=self.game.altui_pak, dropped=self.dropped)
 
     def confirm_overwrite(self, path):

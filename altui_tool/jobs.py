@@ -18,6 +18,7 @@ class Job:
     out_dir: str
     force: bool = False
     keep_abp: bool = False          # body: --keep-abp
+    skins: tuple = ()               # body: --skins (paks with skin textures only, dropped together with the body)
     weapon: str | None = None       # weapon: --weapon (None = from the pak)
     game_pak: str | None = None     # weapon: --game (pakchunk0)
     altui_pak: str | None = None    # idle, walk: --altui
@@ -54,7 +55,8 @@ def source_path(job):
 def run(job):
     """The converter's log dict; raises SystemExit with the converter's message when it refuses."""
     if job.kind == "body":
-        return bodypak.convert(job.src, mod_name(job), job.title, job.out_dir, job.force, job.keep_abp)[1]
+        kw = {"skins": list(job.skins)} if job.skins else {}   # a converter without --skins never gets the argument
+        return bodypak.convert(job.src, mod_name(job), job.title, job.out_dir, job.force, job.keep_abp, **kw)[1]
     if job.kind == "weapon":
         return weaponpak.convert(job.src, job.name, job.title, job.out_dir, job.force, job.weapon, job.game_pak)
     if job.kind == "idle":
@@ -96,8 +98,16 @@ def details(kind, log):
             out.append("post-process blueprint: the mod's own (no Body Shape sliders)")
         if log.get("bones_added"):
             out.append("bones of the game's mesh added: " + ", ".join(log["bones_added"]))
+        if log.get("face") and hasattr(bodypak, "face_line"):   # converters with face shape
+            out.append(bodypak.face_line(log["face"]))
+            out += ["warning: face self-check, %s: %s" % (m, x) for m, xs in log["face"].get("checks", {}).items() for x in xs]
         out += ["warning: " + w for w in log["warnings"]]
         out += ["companion asset used by the mesh: %s -> %s" % kv for kv in sorted(log["companions"].items())]
+        line = bodypak.skins_line(log) if hasattr(bodypak, "skins_line") else None
+        if line:
+            out.append(line)
+        out += ["note: " + n for n in log.get("skin_notes", [])]
+        out += ["skin texture no own diffuse uses, left out: " + u for u in log.get("skins_unused", [])]
         if log["dropped"]:
             out.append("not used by the mesh, left out: " + ", ".join(log["dropped"]))
     elif kind == "weapon":

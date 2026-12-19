@@ -1,6 +1,6 @@
 """--selftest: detect and convert one synthetic body, weapon, idle and walk mod without a window.
 Run after every build, so a module PyInstaller left out shows up before a user meets it."""
-import os, sys, tempfile
+import importlib.util, os, sys, tempfile
 from altui_tool import detect, fixtures, jobs
 
 
@@ -32,6 +32,19 @@ def walk_check():
         return False, "FAIL walk curves: %s: %s" % (type(e).__name__, e)
 
 
+def face_check():
+    """Face shape (bodypak -> facemorph): the slider list and every field come out of the built app (face/ next to the
+    modules), not only from a repo around it. The synthetic body has no head, so this is the part a build can break."""
+    try:
+        import facefield as ff
+        order = ff.load_order()
+        n = sum(ff.load_field(e) is not None for e in order)
+        good = len(order) > 0 and n == len(order)
+        return good, "%s face shape: %d of %d slider fields in the app" % ("OK" if good else "FAIL", n, len(order))
+    except Exception as e:
+        return False, "FAIL face shape: %s: %s" % (type(e).__name__, e)
+
+
 def run(report=None):
     lines, ok = [], True
     with tempfile.TemporaryDirectory(prefix="altui-selftest-") as d:
@@ -52,6 +65,10 @@ def run(report=None):
     good, line = aes_check()
     ok = ok and good
     lines.append(line)
+    if importlib.util.find_spec("facefield"):   # converters synced without face shape (an older release tag): nothing to check
+        good, line = face_check()
+        ok = ok and good
+        lines.append(line)
     if detect.WALK:
         good, line = walk_check()
         ok = ok and good

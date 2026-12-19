@@ -81,3 +81,42 @@ class Detect(unittest.TestCase):
         self.assertIsNone(detect.converted(["/Game/Mod/Body_X/A", "/Game/Mod/Other/B"]))            # two folders
         self.assertIsNone(detect.converted(["/Game/Mod/Body_X/A", "/Game/Project/Character/Jodi/Body/Female"]))
         self.assertIsNone(detect.converted([]))
+
+
+@unittest.skipUnless(detect.SKINS, "converters without own skins")
+class DropRoles(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
+
+    def p(self, n):
+        return os.path.join(self.d, n)
+
+    def test_body_and_skin_paks(self):
+        b = fixtures.body_pak(self.p("B_P.pak")); s1 = fixtures.skin_pak(self.p("S1.pak"), ["skin_hye"]); s2 = fixtures.skin_pak(self.p("S2.pak"), ["skin_sky"])
+        self.assertEqual(detect.drop_roles([s1, b, s2]), (b, [s1, s2]))
+
+    def test_two_bodies_refused(self):
+        b1 = fixtures.body_pak(self.p("B1.pak")); b2 = fixtures.body_pak(self.p("B2.pak"))
+        with self.assertRaises(ValueError) as e:
+            detect.drop_roles([b1, b2])
+        self.assertEqual(str(e.exception), tr("drop.two_bodies", names="B1.pak, B2.pak"))
+
+    def test_other_pak_refused(self):
+        b = fixtures.body_pak(self.p("B.pak")); o = fixtures.other_pak(self.p("O.pak"))
+        with self.assertRaises(ValueError) as e:
+            detect.drop_roles([b, o])
+        self.assertEqual(str(e.exception), tr("drop.not_skins", names="O.pak"))
+
+    def test_only_skin_paks_say_no_body(self):
+        s1 = fixtures.skin_pak(self.p("S1.pak"), ["skin_hye"]); s2 = fixtures.skin_pak(self.p("S2.pak"), ["skin_sky"])
+        with self.assertRaises(ValueError) as e:
+            detect.drop_roles([s1, s2])
+        self.assertEqual(str(e.exception), tr("drop.no_body")); self.assertNotIn("-", tr("drop.no_body").split(": ")[-1])
+
+    def test_zip_with_skin_paks_says_zip_alone(self):
+        s1 = fixtures.skin_pak(self.p("S1.pak"), ["skin_hye"]); z = self.p("Body.zip")
+        import zipfile
+        with zipfile.ZipFile(z, "w") as zf: zf.writestr("a.txt", "x")
+        with self.assertRaises(ValueError) as e:
+            detect.drop_roles([s1, z])
+        self.assertEqual(str(e.exception), tr("drop.not_skins", names="Body.zip")); self.assertIn(".zip", str(e.exception))
